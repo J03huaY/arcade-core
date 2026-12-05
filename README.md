@@ -1,7 +1,11 @@
 # @firefly13/arcade-core
 
-Pure game logic for [2048](https://en.wikipedia.org/wiki/2048_(video_game)), written in plain
-JavaScript.
+Pure game logic for [2048](https://en.wikipedia.org/wiki/2048_(video_game)) and
+[Battleship](https://en.wikipedia.org/wiki/Battleship_(game)), written in plain JavaScript.
+
+- [2048](#2048): `move`, `scoreMove`, `spawn`, `canMove`, `hasMoves`
+- [Battleship](#battleship) (added in 0.3.0): `FLEET`, `createRandomBoard`, `isValidShot`,
+  `updateBoard`, `isGameComplete`
 
 Every function takes a board and returns a **new** board or a boolean. Nothing is changed in
 place, and nothing touches the DOM, a framework, or the browser, so it runs anywhere JavaScript
@@ -14,6 +18,8 @@ npm install @firefly13/arcade-core
 ```
 
 Requires Node 18 or later. The package is an ES module.
+
+# 2048
 
 ## Quick start
 
@@ -175,6 +181,130 @@ hasMoves([
 	[4, 2, 4, 2]
 ]);
 // false
+```
+
+# Battleship
+
+Added in 0.3.0. These functions handle one player's 10×10 board: where the ships are and which
+squares have been fired at. A two-player game keeps one board per player; whose turn it is, who
+is allowed to see what, and saving the game are up to your app or server.
+
+## Quick start
+
+```js
+import { createRandomBoard, isValidShot, updateBoard, isGameComplete } from '@firefly13/arcade-core';
+
+let board = createRandomBoard(); // five ships placed at random
+
+if (isValidShot(board, 3, 7)) {
+	board = updateBoard(board, 3, 7); // fire at column 3, row 7
+	const cell = board[7][3];
+	console.log(cell.ship ? `Hit the ${cell.ship}!` : 'Miss.');
+}
+
+if (isGameComplete(board)) {
+	console.log('Every ship is sunk');
+}
+```
+
+## The board
+
+A board is 10 rows of 10 squares. Each square is an object:
+
+```js
+{ ship: 'cruiser', fired: false }
+```
+
+- `ship` is the name of the ship on that square, or `null` if the square is empty.
+- `fired` is `true` once that square has been shot at.
+
+Look a square up with `board[y][x]`, where **`x` is the column** (0–9, left to right) and
+**`y` is the row** (0–9, top to bottom). Every function that takes a position takes `x` first,
+then `y`.
+
+What a square means:
+
+| `ship`      | `fired` | Meaning                   |
+| ----------- | ------- | ------------------------- |
+| `null`      | `false` | open water, not fired at  |
+| `null`      | `true`  | miss                      |
+| a ship name | `false` | ship, not hit yet         |
+| a ship name | `true`  | hit                       |
+
+A ship is **sunk** when every square with its name has `fired: true`:
+
+```js
+const isSunk = (board, name) =>
+	board.flat().filter((cell) => cell.ship === name).every((cell) => cell.fired);
+```
+
+## API
+
+### `FLEET`
+
+The five ships every board holds, largest first:
+
+```js
+[
+	{ name: 'carrier', size: 5 },
+	{ name: 'battleship', size: 4 },
+	{ name: 'cruiser', size: 3 },
+	{ name: 'submarine', size: 3 },
+	{ name: 'destroyer', size: 2 }
+];
+```
+
+That is 17 ship squares in total. Use it to list a player's ships or to check whether each one is
+sunk.
+
+### `createRandomBoard(random = Math.random)`
+
+Returns a new board with every ship in `FLEET` placed in a straight line, horizontally or
+vertically, with no overlaps and nothing off the edge. No square has been fired at.
+
+```js
+const board = createRandomBoard();
+board.flat().filter((cell) => cell.ship !== null).length; // 17
+```
+
+`random` is an optional function that returns a number from 0 (inclusive) to 1 (exclusive), like
+`Math.random`. Every random choice goes through it, so the same seeded generator always gives the
+same board, which is handy for tests and replays.
+
+### `isValidShot(board, x, y)`
+
+Returns `true` if `(x, y)` is a square on the board that has not been fired at yet. It returns
+`false` for squares already fired at, for positions off the board, and for anything that is not a
+whole number (such as `2.5` or `'3'`), so it can check input that came straight from a request.
+
+```js
+isValidShot(board, 4, 7); // true on a fresh board
+isValidShot(board, 10, 0); // false, off the board
+```
+
+It does not change the board.
+
+### `updateBoard(board, x, y)`
+
+Fires at `(x, y)` and returns a new board where that square has `fired: true`. The old board is
+not changed. Whether the shot was a hit or a miss is already on the square: check
+`next[y][x].ship`.
+
+```js
+const next = updateBoard(board, 4, 7);
+next[7][4].fired; // true
+board[7][4].fired; // still false
+```
+
+Check `isValidShot` first. `updateBoard` does not check the position itself.
+
+### `isGameComplete(board)`
+
+Returns `true` when every ship square on the board has been fired at, so every ship is sunk.
+Misses on empty squares do not count either way.
+
+```js
+isGameComplete(createRandomBoard()); // false
 ```
 
 ## Development
