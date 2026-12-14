@@ -1,6 +1,6 @@
 {
   "name": "@firefly13/arcade-core",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Pure game logic for 2048, Battleship, and Liar's Dice.",
   "type": "module",
   "exports": "./src/index.js",
