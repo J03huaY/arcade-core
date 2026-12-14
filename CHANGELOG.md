@@ -3,6 +3,23 @@
 All notable changes to this package are listed here. Versions follow
 [Semantic Versioning](https://semver.org/).
 
+## 0.4.0
+
+### Added
+
+Liar's Dice logic for one round. Ones are wild, and bids on ones are not allowed (a bid's face is
+2 to 6). A bid is `{ quantity, face }`.
+
+- `rollDice(count, random)` rolls `count` dice from 1 to 6, with an optional `random` for
+  repeatable rolls.
+- `isHigherBid(bid, previousBid)` tells whether a bid is legal and higher than the last one
+  (`previousBid` is `null` for the first bid of a round).
+- `countMatching(allDice, face)` counts the dice showing `face`, with ones counted as wild.
+- `resolveChallenge(bid, allDice)` returns `{ realCount, valid }`: the real count and whether the
+  bid holds.
+
+No 2048 or Battleship function changed, so code written for 0.3.0 works unchanged.
+
 ## 0.3.0
 
 ### Added

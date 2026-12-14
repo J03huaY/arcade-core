@@ -1,15 +1,18 @@
 # @firefly13/arcade-core
 
-Pure game logic for [2048](https://en.wikipedia.org/wiki/2048_(video_game)) and
-[Battleship](https://en.wikipedia.org/wiki/Battleship_(game)), written in plain JavaScript.
+Pure game logic for [2048](https://en.wikipedia.org/wiki/2048_(video_game)),
+[Battleship](https://en.wikipedia.org/wiki/Battleship_(game)) and
+[Liar's Dice](https://en.wikipedia.org/wiki/Liar%27s_dice), written in plain JavaScript.
 
 - [2048](#2048): `move`, `scoreMove`, `spawn`, `canMove`, `hasMoves`
 - [Battleship](#battleship) (added in 0.3.0): `FLEET`, `createRandomBoard`, `isValidShot`,
   `updateBoard`, `isGameComplete`
+- [Liar's Dice](#liars-dice) (added in 0.4.0): `rollDice`, `isHigherBid`, `countMatching`,
+  `resolveChallenge`
 
-Every function takes a board and returns a **new** board or a boolean. Nothing is changed in
-place, and nothing touches the DOM, a framework, or the browser, so it runs anywhere JavaScript
-runs: Node, the browser, or a test runner.
+Every function returns a **new** value. Nothing is changed in place, and nothing touches the DOM,
+a framework, or the browser, so it runs anywhere JavaScript runs: Node, the browser, or a test
+runner.
 
 ## Install
 
@@ -306,6 +309,130 @@ Misses on empty squares do not count either way.
 ```js
 isGameComplete(createRandomBoard()); // false
 ```
+
+# Liar's Dice
+
+Added in 0.4.0. These functions cover the rules of one round: rolling, bidding and settling a
+challenge. Whose turn it is, which dice each player is allowed to see, who loses a die, and when
+a player is out are up to your app or server.
+
+## Rules this package uses
+
+Liar's Dice has many variants. This package follows one set:
+
+- Every player starts with five six-sided dice and rolls them in secret at the start of each round.
+- A bid names a **quantity** and a **face**: "there are at least 3 fives on the whole table".
+- **Ones are wild.** A one counts as every face when the dice are counted.
+- **You cannot bid on ones.** A bid's face is 2 to 6.
+- Each bid must be **higher** than the last: a bigger quantity (any face), or the same quantity
+  with a bigger face.
+- Instead of bidding, a player may **challenge** the last bid. Everyone reveals. If the table has
+  at least the bid quantity of that face (ones included), the bid holds and the challenger loses a
+  die; otherwise the bidder loses a die.
+
+## Quick start
+
+```js
+import { rollDice, isHigherBid, resolveChallenge } from '@firefly13/arcade-core';
+
+const amy = rollDice(5); // e.g. [3, 1, 5, 5, 2]
+const ben = rollDice(5); // e.g. [6, 5, 1, 4, 4]
+
+let lastBid = null; // no bid yet this round
+
+const bid = { quantity: 4, face: 5 };
+if (isHigherBid(bid, lastBid)) {
+	lastBid = bid;
+}
+
+// Ben challenges Amy's bid
+const { realCount, valid } = resolveChallenge(lastBid, [...amy, ...ben]);
+console.log(`There are ${realCount} fives.`, valid ? 'The bid holds.' : 'The bid was a lie.');
+```
+
+## The data
+
+- **Dice** are an array of whole numbers from 1 to 6: `[3, 1, 5, 5, 2]`.
+- **`allDice`** is every die on the table in one flat array, for example
+  `[...amy, ...ben, ...cara]`. The functions never need to know whose die is whose.
+- A **bid** is an object:
+
+```js
+{ quantity: 3, face: 5 } // "at least 3 fives"
+```
+
+## API
+
+### `rollDice(count, random = Math.random)`
+
+Returns an array of `count` whole numbers from 1 to 6. `rollDice(0)` returns `[]`.
+
+```js
+rollDice(5); // e.g. [6, 2, 2, 4, 1]
+```
+
+`random` is an optional function that returns a number from 0 (inclusive) to 1 (exclusive), like
+`Math.random`. It is called once per die, and each value becomes `Math.floor(value * 6) + 1`, so
+you can pass a fake one to get known dice in tests:
+
+```js
+const values = [0, 0.5, 0.99];
+rollDice(3, () => values.shift()); // [1, 4, 6]
+```
+
+### `isHigherBid(bid, previousBid)`
+
+Returns `true` if `bid` is a legal bid **and** higher than `previousBid`. Pass `null` as
+`previousBid` for the first bid of a round; then any legal bid is accepted.
+
+A bid is legal when `quantity` is a whole number of at least 1 and `face` is a whole number from
+2 to 6. It returns `false` (and never throws) for anything else, including `null`, strings such as
+`'3'`, and `2.5`, so it can check input that came straight from a player's message.
+
+```js
+isHigherBid({ quantity: 2, face: 5 }, null); // true, first bid
+isHigherBid({ quantity: 3, face: 6 }, { quantity: 3, face: 4 }); // true, same quantity, bigger face
+isHigherBid({ quantity: 4, face: 2 }, { quantity: 3, face: 4 }); // true, bigger quantity
+isHigherBid({ quantity: 3, face: 3 }, { quantity: 3, face: 4 }); // false, not higher
+isHigherBid({ quantity: 4, face: 1 }, { quantity: 3, face: 4 }); // false, can't bid on ones
+```
+
+`previousBid` must be a bid or `null`. If it is `undefined` the function returns `false`, so a
+round that forgot to reset its last bid to `null` shows up straight away.
+
+### `countMatching(allDice, face)`
+
+Returns how many dice on the table count as `face`. Ones are wild, so they are counted too.
+
+```js
+countMatching([1, 5, 5, 2, 1], 5); // 4  (two fives and two ones)
+countMatching([2, 3, 4], 6); // 0
+```
+
+Counting ones themselves (`face` of `1`) counts only the ones, never twice:
+
+```js
+countMatching([1, 1, 5], 1); // 2
+```
+
+Throws an `Error` if `allDice` is missing or `face` is not a whole number from 1 to 6.
+
+### `resolveChallenge(bid, allDice)`
+
+Settles a challenge of `bid` once every die is revealed. Returns an object:
+
+- `realCount`: how many dice count as the bid's face, ones included (from `countMatching`).
+- `valid`: `true` if the bid holds (`realCount` is at least `bid.quantity`), so the
+  **challenger** loses a die; `false` if it was too high, so the **bidder** loses a die.
+
+```js
+resolveChallenge({ quantity: 4, face: 5 }, [1, 5, 5, 2, 1]); // { realCount: 4, valid: true }
+resolveChallenge({ quantity: 5, face: 5 }, [1, 5, 5, 2, 1]); // { realCount: 4, valid: false }
+```
+
+An exact count holds. The function does not know who bid or who challenged, so your server decides
+who loses the die. Check the bid with `isHigherBid` when it is made; `resolveChallenge` does not
+check it again.
 
 ## Development
 
