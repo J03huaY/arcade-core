@@ -14,6 +14,11 @@ Every function returns a **new** value. Nothing is changed in place, and nothing
 a framework, or the browser, so it runs anywhere JavaScript runs: Node, the browser, or a test
 runner.
 
+It runs the games on [The Arcade](https://j03huay-arcade.onrender.com). The
+[site](https://github.com/J03huaY/J03huaY-arcade) uses the 2048 and Battleship functions, and the
+[API](https://github.com/J03huaY/J03huaY-arcade-api) uses the Battleship and Liar's Dice ones on
+its server, where the rules are enforced.
+
 ## Install
 
 ```bash
@@ -314,7 +319,8 @@ isGameComplete(createRandomBoard()); // false
 
 Added in 0.4.0. These functions cover the rules of one round: rolling, bidding and settling a
 challenge. Whose turn it is, which dice each player is allowed to see, who loses a die, and when
-a player is out are up to your app or server.
+a player is out are up to your app or server. The Arcade's API shows one way to do it: see
+[the rules it enforces](https://github.com/J03huaY/J03huaY-arcade-api#rules-the-server-enforces).
 
 ## Rules this package uses
 
@@ -434,13 +440,16 @@ An exact count holds. The function does not know who bid or who challenged, so y
 who loses the die. Check the bid with `isHigherBid` when it is made; `resolveChallenge` does not
 check it again.
 
-## Development
+## Running it locally
 
 ```bash
+git clone https://github.com/J03huaY/arcade-core.git
+cd arcade-core
 npm test
 ```
 
-Runs the tests in `test/` with Node's built-in test runner. There are no dependencies to install.
+There are no dependencies to install. `npm test` runs the tests in `test/` with Node's built-in
+test runner (Node 18 or later).
 
 ## License
 
