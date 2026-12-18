@@ -20,10 +20,10 @@ export function isHigherBid(bid, previousBid) {
 }
 
 /**
- * Roll dices for one player
+ * Roll dice for one player
  * @param {number} count 
  * @param {*} random 
- * @returns Array of dices
+ * @returns Array of dice
  */
 export function rollDice(count, random = Math.random) {
     let toReturn = [];
@@ -36,7 +36,7 @@ export function rollDice(count, random = Math.random) {
 }
 
 /**
- * Count the number of this face from all dices
+ * Count the number of this face from all dice
  * @param {number[]} allDice 
  * @param {number} face 
  * @returns An integer 
